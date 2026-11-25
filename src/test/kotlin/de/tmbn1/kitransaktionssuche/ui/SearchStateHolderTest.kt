@@ -1,12 +1,29 @@
 package de.tmbn1.kitransaktionssuche.ui
 
+import de.tmbn1.kitransaktionssuche.ai.FakeQueryParser
+import de.tmbn1.kitransaktionssuche.ai.FilterSource
+import de.tmbn1.kitransaktionssuche.ai.ParsedQuery
+import de.tmbn1.kitransaktionssuche.ai.QueryParseException
+import de.tmbn1.kitransaktionssuche.ai.SmartSearch
 import de.tmbn1.kitransaktionssuche.domain.Category
 import de.tmbn1.kitransaktionssuche.domain.Transaction
+import de.tmbn1.kitransaktionssuche.search.Direction
 import de.tmbn1.kitransaktionssuche.search.SearchFilter
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
+// advanceUntilIdle, advanceTimeBy und currentTime sind in kotlinx-coroutines-test noch als experimentell markiert.
+@OptIn(ExperimentalCoroutinesApi::class)
 class SearchStateHolderTest {
 
     private val transactions = listOf(
@@ -16,19 +33,31 @@ class SearchStateHolderTest {
         Transaction(4, LocalDate(2026, 11, 2), -6_150, "Frischmarkt Nord", "Kartenzahlung", Category.LEBENSMITTEL),
     )
 
+    private val foodExpenses = SearchFilter(categories = setOf(Category.LEBENSMITTEL), direction = Direction.EXPENSE)
+
+    /** Die Suchen laufen in der TestScope von `runTest`, also mit virtueller Zeit. */
+    private fun TestScope.holder(parser: FakeQueryParser) = SearchStateHolder(
+        transactions = transactions,
+        smartSearch = SmartSearch(parser),
+        scope = this,
+        today = { LocalDate(2026, 11, 25) },
+    )
+
     @Test
-    fun `am Anfang sind alle Umsaetze sichtbar, neueste zuerst`() {
-        val state = SearchStateHolder(transactions).state.value
+    fun `am Anfang sind alle Umsaetze sichtbar, neueste zuerst`() = runTest {
+        val state = holder(FakeQueryParser { error("unbenutzt") }).state.value
 
         assertEquals("", state.query)
         assertEquals(SearchFilter(), state.filter)
         assertEquals(listOf(4, 3, 2, 1), state.result.transactions.map { it.id })
         assertEquals(272_260, state.result.totalCents)
+        assertFalse(state.isLoading)
+        assertEquals(FilterSource.NONE, state.source)
     }
 
     @Test
-    fun `Tippen aendert nur den Suchtext, nicht das Ergebnis`() {
-        val holder = SearchStateHolder(transactions)
+    fun `Tippen aendert nur den Suchtext, nicht das Ergebnis`() = runTest {
+        val holder = holder(FakeQueryParser { error("unbenutzt") })
         holder.onQueryChange("Frischmarkt")
 
         val state = holder.state.value
@@ -37,25 +66,97 @@ class SearchStateHolderTest {
     }
 
     @Test
-    fun `Suche filtert die Liste und berechnet die Summe`() {
-        val holder = SearchStateHolder(transactions)
-        holder.onQueryChange("Wie viel bei Frischmarkt?")
-        holder.search()
+    fun `KI-Suche zeigt erst Ladeanzeige, dann das gefilterte Ergebnis`() = runTest {
+        val parser = FakeQueryParser {
+            delay(2.seconds)
+            ParsedQuery(foodExpenses)
+        }
+        val holder = holder(parser)
+        holder.onQueryChange("Was habe ich für Lebensmittel ausgegeben?")
 
+        holder.search()
+        assertTrue(holder.state.value.isLoading)
+
+        advanceUntilIdle()
         val state = holder.state.value
-        assertEquals(listOf("frischmarkt"), state.filter.keywords)
+        assertFalse(state.isLoading)
+        assertEquals(FilterSource.AI, state.source)
+        assertEquals(foodExpenses, state.filter)
         assertEquals(listOf(4, 2), state.result.transactions.map { it.id })
         assertEquals(-8_490, state.result.totalCents)
     }
 
     @Test
-    fun `leere Suche zeigt wieder alle Umsaetze`() {
-        val holder = SearchStateHolder(transactions)
-        holder.onQueryChange("Trattoria")
+    fun `faellt die KI aus, antwortet die Stichwortsuche mit Hinweis`() = runTest {
+        val holder = holder(FakeQueryParser { throw QueryParseException("Ollama ist nicht erreichbar.") })
+        holder.onQueryChange("Wie viel bei Frischmarkt?")
+
         holder.search()
+        advanceUntilIdle()
+
+        val state = holder.state.value
+        assertEquals(FilterSource.KEYWORD, state.source)
+        assertEquals(listOf("frischmarkt"), state.filter.keywords)
+        assertEquals(listOf(4, 2), state.result.transactions.map { it.id })
+        assertEquals(listOf("Ollama ist nicht erreichbar."), state.notices)
+    }
+
+    @Test
+    fun `leere Suche zeigt wieder alle Umsaetze, ohne die KI zu fragen`() = runTest {
+        val parser = FakeQueryParser { ParsedQuery(foodExpenses) }
+        val holder = holder(parser)
+        holder.onQueryChange("Lebensmittel")
+        holder.search()
+        advanceUntilIdle()
+
         holder.onQueryChange("")
         holder.search()
+        advanceUntilIdle()
 
         assertEquals(4, holder.state.value.result.count)
+        assertEquals(FilterSource.NONE, holder.state.value.source)
+        assertEquals(1, parser.calls)
+    }
+
+    @Test
+    fun `Chip entfernen rechnet neu, ohne die KI erneut zu fragen`() = runTest {
+        val parser = FakeQueryParser { ParsedQuery(foodExpenses) }
+        val holder = holder(parser)
+        holder.onQueryChange("Lebensmittel")
+        holder.search()
+        advanceUntilIdle()
+
+        val categoryChip = filterChips(holder.state.value.filter).first { it.label == "Lebensmittel" }
+        holder.removeChip(categoryChip)
+
+        val state = holder.state.value
+        assertEquals(SearchFilter(direction = Direction.EXPENSE), state.filter)
+        assertEquals(listOf(4, 3, 2), state.result.transactions.map { it.id })
+        assertEquals(1, parser.calls)
+    }
+
+    @Test
+    fun `neue Suche bricht die laufende ab`() = runTest {
+        val restaurant = SearchFilter(categories = setOf(Category.RESTAURANT))
+        val parser = FakeQueryParser { query ->
+            if (query == "langsam") {
+                delay(10.seconds)
+                ParsedQuery(restaurant)
+            } else {
+                ParsedQuery(foodExpenses)
+            }
+        }
+        val holder = holder(parser)
+
+        holder.onQueryChange("langsam")
+        holder.search()
+        advanceTimeBy(1.seconds)
+        holder.onQueryChange("schnell")
+        holder.search()
+        advanceUntilIdle()
+
+        // Die langsame Antwort darf das neuere Ergebnis nicht überschreiben.
+        assertEquals(foodExpenses, holder.state.value.filter)
+        assertFalse(holder.state.value.isLoading)
     }
 }

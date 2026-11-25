@@ -5,6 +5,30 @@ Eine Desktop-App auf Kotlin/JVM-Basis mit Compose for Desktop und Material 3.
 ## Voraussetzungen
 
 - JDK 21
+- [Ollama](https://ollama.com) mit einem lokalen Sprachmodell für die KI-Suche (optional:
+  ohne Ollama antwortet die Stichwortsuche)
+
+## KI-Suche einrichten
+
+Ein lokales Sprachmodell übersetzt die Frage in einen Suchfilter; Filtern und Summieren macht
+die App selbst. Es verlassen keine Daten den Rechner.
+
+```shell
+ollama pull qwen3.5:4b   # Modell einmalig laden
+ollama serve             # Ollama starten, falls es nicht schon im Hintergrund läuft
+```
+
+Standardmäßig fragt die App `qwen3.5:4b` unter `http://localhost:11434`. Beides lässt sich
+über Umgebungsvariablen ändern:
+
+| Variable       | Standard                 |
+| -------------- | ------------------------ |
+| `OLLAMA_MODEL` | `qwen3.5:4b`             |
+| `OLLAMA_URL`   | `http://localhost:11434` |
+
+Antwortet das Modell nicht innerhalb von 20 Sekunden oder liefert es keinen brauchbaren Filter,
+übernimmt die Stichwortsuche, und die App zeigt einen Hinweis. Die erste Anfrage nach dem Start
+dauert länger, weil Ollama das Modell erst in den Speicher lädt.
 
 ## Starten
 
