@@ -64,10 +64,13 @@ fun createOllamaHttpClient(engine: HttpClientEngine = CIO.create()): HttpClient 
  *
  * Kein eigenes Zeitlimit: Das setzt der Aufrufer ([SmartSearch]) mit `withTimeout`,
  * wodurch auch die laufende HTTP-Anfrage abgebrochen wird.
+ *
+ * @param promptVersion Welcher Prompt verwendet wird; die Evaluation vergleicht damit mehrere Versionen.
  */
 class OllamaQueryParser(
     private val httpClient: HttpClient,
     private val config: OllamaConfig = OllamaConfig(),
+    private val promptVersion: PromptVersion = PromptVersion.CURRENT,
 ) : QueryParser {
 
     override suspend fun parse(query: String, today: LocalDate): ParsedQuery {
@@ -83,7 +86,7 @@ class OllamaQueryParser(
 
     internal fun buildRequest(query: String, today: LocalDate) = ChatRequest(
         model = config.model,
-        messages = buildMessages(query, today),
+        messages = buildMessages(query, today, promptVersion),
         stream = false,
         think = false,
         format = filterSchema(),

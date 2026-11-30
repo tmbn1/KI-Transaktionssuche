@@ -33,8 +33,36 @@ kotlin {
     jvmToolchain(21)
 }
 
+// Source-Set "eval" (src/eval/kotlin): Evaluation der KI-Suche gegen ein echtes Modell.
+// Es sieht den App-Code, landet aber nicht in der App-JAR, weil nur "main" ausgeliefert wird.
+sourceSets {
+    val eval by creating {
+        compileClasspath += main.get().output
+        runtimeClasspath += main.get().output
+    }
+    // Die Tests dürfen auch den Eval-Code verwenden; so wird die Bewertungslogik mitgetestet.
+    test {
+        compileClasspath += eval.output
+        runtimeClasspath += eval.output
+    }
+}
+
+// eval bekommt dieselben Bibliotheken wie die App (Ktor, Serialization, ...).
+configurations["evalImplementation"].extendsFrom(configurations.implementation.get())
+
 tasks.test {
     useJUnitPlatform()
+}
+
+// Führt die Testfragen aus eval/questions.json gegen Ollama aus, z. B.:
+// ./gradlew evaluate --args="--prompt V1 --split dev"
+// Nicht Teil von build und nicht in der CI, weil dort kein Modell läuft.
+tasks.register<JavaExec>("evaluate") {
+    group = "verification"
+    description = "Misst die KI-Suche mit den Testfragen aus eval/questions.json (braucht Ollama)."
+    classpath = sourceSets["eval"].runtimeClasspath
+    mainClass = "de.tmbn1.kitransaktionssuche.eval.EvalMainKt"
+    workingDir = projectDir
 }
 
 compose.desktop {

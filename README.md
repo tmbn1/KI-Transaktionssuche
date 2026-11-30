@@ -30,6 +30,16 @@ Antwortet das Modell nicht innerhalb von 20 Sekunden oder liefert es keinen brau
 übernimmt die Stichwortsuche, und die App zeigt einen Hinweis. Die erste Anfrage nach dem Start
 dauert länger, weil Ollama das Modell erst in den Speicher lädt.
 
+## Evaluation
+
+50 Testfragen messen, wie gut das Modell Fragen in Filter übersetzt. Mit Prompt V2 liefern auf den
+zurückgehaltenen Testfragen 88 % der Filter genau die richtigen Umsätze. Details, Fehlerfälle und
+der Vergleich der Prompt-Versionen stehen in [eval/ERGEBNISSE.md](eval/ERGEBNISSE.md).
+
+```shell
+./gradlew evaluate --args="--prompt V2 --split test"   # braucht ein laufendes Ollama
+```
+
 ## Starten
 
 Unter Windows:
