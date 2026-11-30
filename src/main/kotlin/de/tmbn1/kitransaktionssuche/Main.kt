@@ -1,12 +1,9 @@
 package de.tmbn1.kitransaktionssuche
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import de.tmbn1.kitransaktionssuche.ai.OllamaConfig
@@ -14,11 +11,13 @@ import de.tmbn1.kitransaktionssuche.ai.OllamaQueryParser
 import de.tmbn1.kitransaktionssuche.ai.SmartSearch
 import de.tmbn1.kitransaktionssuche.ai.createOllamaHttpClient
 import de.tmbn1.kitransaktionssuche.data.TransactionGenerator
-import de.tmbn1.kitransaktionssuche.ui.SearchScreen
+import de.tmbn1.kitransaktionssuche.ui.AppController
 import de.tmbn1.kitransaktionssuche.ui.SearchStateHolder
+import de.tmbn1.kitransaktionssuche.ui.TransactionSearchApp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import java.awt.Dimension
 import kotlin.time.Clock
 
 private fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
@@ -44,14 +43,17 @@ fun main() = application {
         )
     }
 
+    // Tastenkürzel und Schriftgröße für das ganze Fenster.
+    val controller = remember { AppController() }
+
     Window(
         onCloseRequest = ::exitApplication,
         title = "KI-Transaktionssuche",
+        // Sieht jede Taste vor allen Elementen im Fenster, auch wenn keines den Fokus hat.
+        onPreviewKeyEvent = controller::handleShortcut,
     ) {
-        MaterialTheme {
-            Surface(modifier = Modifier.fillMaxSize()) {
-                SearchScreen(stateHolder)
-            }
-        }
+        // Schmaler als das wird die Liste unbrauchbar; window ist das zugrunde liegende AWT-Fenster.
+        LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 420) }
+        TransactionSearchApp(stateHolder, controller)
     }
 }

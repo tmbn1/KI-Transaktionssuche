@@ -91,6 +91,12 @@ class SearchStateHolder(
         }
     }
 
+    /** Leert das Suchfeld und zeigt wieder alle Umsätze (Esc im Suchfeld). Fragt die KI nicht. */
+    fun clear() {
+        onQueryChange("")
+        search()
+    }
+
     /** Entfernt ein Kriterium aus dem aktiven Filter und rechnet neu, ohne die KI erneut zu fragen. */
     fun removeChip(chip: FilterChip) {
         _state.update {

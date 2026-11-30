@@ -119,6 +119,26 @@ class SearchStateHolderTest {
     }
 
     @Test
+    fun `clear leert Suchfeld, Filter und Hinweise und zeigt wieder alles`() = runTest {
+        val parser = FakeQueryParser { throw QueryParseException("Ollama ist nicht erreichbar.") }
+        val holder = holder(parser)
+        holder.onQueryChange("Lebensmittel")
+        holder.search()
+        advanceUntilIdle()
+
+        holder.clear()
+        advanceUntilIdle()
+
+        val state = holder.state.value
+        assertEquals("", state.query)
+        assertEquals(SearchFilter(), state.filter)
+        assertEquals(4, state.result.count)
+        assertEquals(FilterSource.NONE, state.source)
+        assertEquals(emptyList(), state.notices)
+        assertEquals(1, parser.calls)
+    }
+
+    @Test
     fun `Chip entfernen rechnet neu, ohne die KI erneut zu fragen`() = runTest {
         val parser = FakeQueryParser { ParsedQuery(foodExpenses) }
         val holder = holder(parser)

@@ -27,6 +27,8 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+    // UI-Tests ohne sichtbares Fenster (runComposeUiTest)
+    testImplementation(libs.compose.ui.test)
 }
 
 kotlin {
