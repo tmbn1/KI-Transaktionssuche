@@ -1,10 +1,11 @@
 package de.tmbn1.kitransaktionssuche.ai
 
 import de.tmbn1.kitransaktionssuche.domain.Category
+import de.tmbn1.kitransaktionssuche.search.germanName
+import de.tmbn1.kitransaktionssuche.search.lastOccurrence
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.Month
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -212,28 +213,6 @@ internal fun lastWeek(today: LocalDate): Pair<LocalDate, LocalDate> {
     // isoDayNumber: Montag = 1 ... Sonntag = 7
     val mondayThisWeek = today.minus(DatePeriod(days = today.dayOfWeek.isoDayNumber - 1))
     return Pair(mondayThisWeek.minus(DatePeriod(days = 7)), mondayThisWeek.minus(DatePeriod(days = 1)))
-}
-
-/** Erster und letzter Tag des letzten Vorkommens von [month] bis [today]: dieses Jahr oder, falls noch nicht erreicht, das Vorjahr. */
-internal fun lastOccurrence(month: Month, today: LocalDate): Pair<LocalDate, LocalDate> {
-    val year = if (month <= today.month) today.year else today.year - 1
-    val first = LocalDate(year, month, 1)
-    return Pair(first, first.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1)))
-}
-
-private fun Month.germanName(): String = when (this) {
-    Month.JANUARY -> "Januar"
-    Month.FEBRUARY -> "Februar"
-    Month.MARCH -> "März"
-    Month.APRIL -> "April"
-    Month.MAY -> "Mai"
-    Month.JUNE -> "Juni"
-    Month.JULY -> "Juli"
-    Month.AUGUST -> "August"
-    Month.SEPTEMBER -> "September"
-    Month.OCTOBER -> "Oktober"
-    Month.NOVEMBER -> "November"
-    Month.DECEMBER -> "Dezember"
 }
 
 private fun DayOfWeek.germanName(): String = when (this) {

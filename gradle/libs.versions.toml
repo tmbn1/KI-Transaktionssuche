@@ -1,6 +1,8 @@
 [versions]
 kotlin = "2.4.21"
 compose = "1.12.2"
+# Bewusst Alpha: Zu Compose 1.12 gibt es keine stabile material3-Version (letzte stabile davor 1.9.0,
+# nächste 1.13.0 gehört zu Compose 1.13). Beim nächsten Compose-Update auf eine stabile Version wechseln.
 material3 = "1.12.0-alpha03"
 kotlinx-datetime = "0.8.0"
 # Ktor 3.6.2 bringt selbst coroutines 1.11.0 mit; coroutines-test muss dieselbe Version haben.

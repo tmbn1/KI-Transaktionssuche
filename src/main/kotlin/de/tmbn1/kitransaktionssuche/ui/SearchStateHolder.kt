@@ -79,13 +79,20 @@ class SearchStateHolder(
         // launch startet eine Coroutine: Der Block läuft im Hintergrund weiter, die Oberfläche bleibt bedienbar.
         searchJob = scope.launch {
             val interpretation = smartSearch.interpret(query, today())
+            val result = applyFilter(interpretation.filter, transactions)
+            // Findet die Stichwortsuche nichts, liegt es oft an der Formulierung: Tipp anhängen.
+            val notices = if (interpretation.source == FilterSource.KEYWORD && result.count == 0) {
+                interpretation.notices + NO_KEYWORD_HITS
+            } else {
+                interpretation.notices
+            }
             _state.update {
                 it.copy(
                     filter = interpretation.filter,
-                    result = applyFilter(interpretation.filter, transactions),
+                    result = result,
                     isLoading = false,
                     source = interpretation.source,
-                    notices = interpretation.notices,
+                    notices = notices,
                 )
             }
         }
@@ -97,11 +104,21 @@ class SearchStateHolder(
         search()
     }
 
-    /** Entfernt ein Kriterium aus dem aktiven Filter und rechnet neu, ohne die KI erneut zu fragen. */
+    /**
+     * Entfernt ein Kriterium aus dem aktiven Filter und rechnet neu, ohne die KI erneut zu fragen.
+     * Während einer Suche passiert nichts: Ihr Ergebnis würde die Änderung gleich wieder überschreiben.
+     */
     fun removeChip(chip: FilterChip) {
         _state.update {
+            if (it.isLoading) return@update it
             val filter = chip.remove(it.filter)
             it.copy(filter = filter, result = applyFilter(filter, transactions))
         }
+    }
+
+    companion object {
+        /** Tipp, wenn die Stichwortsuche keinen Umsatz findet. */
+        const val NO_KEYWORD_HITS =
+            "Die Stichwortsuche hat nichts gefunden. Probiere einzelne Begriffe wie „Stadtwerke“ oder „Kino“."
     }
 }

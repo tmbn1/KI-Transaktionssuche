@@ -38,7 +38,7 @@ class SearchStateHolderTest {
     /** Die Suchen laufen in der TestScope von `runTest`, also mit virtueller Zeit. */
     private fun TestScope.holder(parser: FakeQueryParser) = SearchStateHolder(
         transactions = transactions,
-        smartSearch = SmartSearch(parser),
+        smartSearch = SmartSearch(parser, onAiFailure = {}),
         scope = this,
         today = { LocalDate(2026, 11, 25) },
     )
@@ -99,6 +99,60 @@ class SearchStateHolderTest {
         assertEquals(listOf("frischmarkt"), state.filter.keywords)
         assertEquals(listOf(4, 2), state.result.transactions.map { it.id })
         assertEquals(listOf("Ollama ist nicht erreichbar."), state.notices)
+    }
+
+    @Test
+    fun `findet die Stichwortsuche nichts, kommt ein Tipp dazu`() = runTest {
+        val holder = holder(FakeQueryParser { throw QueryParseException("Ollama ist nicht erreichbar.") })
+        holder.onQueryChange("Kletterhalle")
+
+        holder.search()
+        advanceUntilIdle()
+
+        val state = holder.state.value
+        assertEquals(0, state.result.count)
+        assertEquals(listOf("Ollama ist nicht erreichbar.", SearchStateHolder.NO_KEYWORD_HITS), state.notices)
+    }
+
+    @Test
+    fun `findet die KI nichts, gibt es keinen Stichwort-Tipp`() = runTest {
+        val holder = holder(FakeQueryParser { ParsedQuery(SearchFilter(categories = setOf(Category.MIETE))) })
+        holder.onQueryChange("Miete")
+
+        holder.search()
+        advanceUntilIdle()
+
+        val state = holder.state.value
+        assertEquals(0, state.result.count)
+        assertEquals(emptyList(), state.notices)
+    }
+
+    @Test
+    fun `waehrend einer Suche laesst sich kein Chip entfernen`() = runTest {
+        val restaurant = SearchFilter(categories = setOf(Category.RESTAURANT))
+        val parser = FakeQueryParser { query ->
+            if (query == "langsam") {
+                delay(10.seconds)
+                ParsedQuery(restaurant)
+            } else {
+                ParsedQuery(foodExpenses)
+            }
+        }
+        val holder = holder(parser)
+        holder.onQueryChange("Lebensmittel")
+        holder.search()
+        advanceUntilIdle()
+        val categoryChip = filterChips(holder.state.value.filter).first { it.label == "Lebensmittel" }
+
+        holder.onQueryChange("langsam")
+        holder.search()
+        advanceTimeBy(1.seconds)
+        holder.removeChip(categoryChip)
+
+        // Der Chip der alten Suche ist noch da, aber das Entfernen hat nichts bewirkt.
+        assertEquals(foodExpenses, holder.state.value.filter)
+        advanceUntilIdle()
+        assertEquals(restaurant, holder.state.value.filter)
     }
 
     @Test

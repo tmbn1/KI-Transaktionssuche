@@ -2,6 +2,7 @@
 .kotlin/
 .vscode/
 docs/
+DEV_LOG.md
 build/
 out/
 

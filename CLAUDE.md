@@ -1,6 +1,6 @@
 # KI-Transaktionssuche
 Desktop-App (Kotlin/JVM, Compose for Desktop), Portfolio-Projekt.
-Fahrplan: docs/FAHRPLAN.md. Arbeite immer nur an der Phase, die ich nenne.
+Fahrplan: docs/FAHRPLAN.md (nur lokal, docs/ ist per .gitignore nicht im Repository). Arbeite immer nur an der Phase, die ich nenne.
 
 ## Regeln
 - Kein Kotlin Multiplatform: reines Kotlin-JVM-Projekt, Gradle mit Kotlin DSL, Versionen in gradle/libs.versions.toml

@@ -37,11 +37,17 @@ data class Interpretation(
 /**
  * Macht aus dem Suchtext einen Filter: zuerst mit dem Sprachmodell, bei Fehler,
  * Zeitüberschreitung oder leerem Filter mit der Stichwortsuche.
+ *
+ * @param onAiFailure Bekommt die Exception, wenn die KI ausfällt (Fehler oder Zeitlimit), damit die
+ *   technische Ursache nicht verloren geht. Der Nutzer sieht nur den verständlichen Hinweis.
+ *   Standard: auf der Konsole ausgeben. `Throwable::printStackTrace` ist eine Funktionsreferenz,
+ *   sie wird wie das Lambda `{ it.printStackTrace() }` verwendet.
  */
 class SmartSearch(
     private val aiParser: QueryParser,
     private val keywordParser: KeywordQueryParser = KeywordQueryParser(),
     private val timeout: Duration = DEFAULT_TIMEOUT,
+    private val onAiFailure: (Throwable) -> Unit = Throwable::printStackTrace,
 ) {
     suspend fun interpret(query: String, today: LocalDate): Interpretation {
         if (query.isBlank()) return Interpretation(SearchFilter(), FilterSource.NONE)
@@ -50,25 +56,28 @@ class SmartSearch(
             // withTimeout bricht den Block nach [timeout] ab, samt laufender HTTP-Anfrage.
             withTimeout(timeout) { aiParser.parse(query, today) }
         } catch (e: TimeoutCancellationException) {
-            return keywordFallback(query, "Die KI hat nicht innerhalb von ${timeout.inWholeSeconds} Sekunden geantwortet.")
+            onAiFailure(e)
+            return keywordFallback(query, today, "Die KI hat nicht innerhalb von ${timeout.inWholeSeconds} Sekunden geantwortet.")
         } catch (e: CancellationException) {
             // Wurde die Suche selbst abgebrochen (z. B. durch eine neue Suche), muss der Abbruch
             // weitergereicht werden. Sonst würde der folgende catch-Block ihn verschlucken.
             throw e
         } catch (e: QueryParseException) {
-            return keywordFallback(query, e.message ?: "Die KI-Suche ist fehlgeschlagen.")
+            onAiFailure(e)
+            return keywordFallback(query, today, e.message ?: "Die KI-Suche ist fehlgeschlagen.")
         } catch (e: Exception) {
-            return keywordFallback(query, "Die KI-Suche ist fehlgeschlagen (${e::class.simpleName}).")
+            onAiFailure(e)
+            return keywordFallback(query, today, "Die KI-Suche ist fehlgeschlagen (${e::class.simpleName}).")
         }
 
         if (!parsed.filter.hasCriteria()) {
-            return keywordFallback(query, "Die KI hat in der Frage keinen Filter erkannt.")
+            return keywordFallback(query, today, "Die KI hat in der Frage keinen Filter erkannt.")
         }
         return Interpretation(parsed.filter, FilterSource.AI, parsed.notices)
     }
 
-    private fun keywordFallback(query: String, reason: String) =
-        Interpretation(keywordParser.parse(query), FilterSource.KEYWORD, listOf(reason))
+    private fun keywordFallback(query: String, today: LocalDate, reason: String) =
+        Interpretation(keywordParser.parse(query, today), FilterSource.KEYWORD, listOf(reason))
 
     companion object {
         val DEFAULT_TIMEOUT: Duration = 20.seconds

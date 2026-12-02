@@ -9,7 +9,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
@@ -65,7 +67,7 @@ class SearchScreenUiTest {
         setContent {
             val scope = rememberCoroutineScope()
             holder = remember {
-                SearchStateHolder(transactions, SmartSearch(FakeQueryParser(answer)), scope) { LocalDate(2026, 11, 25) }
+                SearchStateHolder(transactions, SmartSearch(FakeQueryParser(answer), onAiFailure = {}), scope) { LocalDate(2026, 11, 25) }
             }
             Box(Modifier.onPreviewKeyEvent(controller::handleShortcut)) {
                 TransactionSearchApp(holder, controller)
@@ -161,6 +163,25 @@ class SearchScreenUiTest {
         onNodeWithContentDescription("Filter Lebensmittel entfernen").assertDoesNotExist()
         onNodeWithContentDescription("Filter Nur Ausgaben entfernen").assertExists()
         searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `waehrend einer Suche sind die Chips gesperrt`() = runComposeUiTest {
+        val secondAnswer = CompletableDeferred<ParsedQuery>()
+        var calls = 0
+        startApp { if (calls++ == 0) ParsedQuery(foodFilter) else secondAnswer.await() }
+        searchFor("Lebensmittel")
+        val chip = onNodeWithContentDescription("Filter Lebensmittel entfernen")
+        chip.assertIsEnabled()
+
+        // Zweite Suche läuft: Die Chips der ersten sind noch zu sehen, aber gesperrt.
+        searchField().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        chip.assertIsNotEnabled()
+
+        secondAnswer.complete(ParsedQuery(foodFilter))
+        waitForIdle()
+        chip.assertIsEnabled()
     }
 
     @Test

@@ -1,0 +1,38 @@
+# Baut die App und führt alle Tests aus, bei jedem Push und jedem Pull Request.
+# Die Evaluation gegen Ollama läuft hier nicht, weil in der CI kein Sprachmodell verfügbar ist.
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      - name: JDK 21 einrichten
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Cacht Gradle-Abhängigkeiten und den Wrapper zwischen den Läufen.
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Bauen und testen
+        run: ./gradlew build
+
+      # Nur wenn etwas rot ist: Testberichte zum Herunterladen anhängen.
+      - name: Testberichte hochladen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testberichte
+          path: build/reports/tests/

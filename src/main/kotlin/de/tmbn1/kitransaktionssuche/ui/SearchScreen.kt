@@ -136,6 +136,7 @@ fun SearchScreen(stateHolder: SearchStateHolder, searchFocus: FocusRequester) {
             ActiveFilterChips(
                 chips = filterChips(state.filter),
                 source = state.source,
+                enabled = !state.isLoading,
                 onRemove = { chip ->
                     stateHolder.removeChip(chip)
                     // Der Chip verschwindet und mit ihm der Fokus; das Suchfeld ist ein sicherer Ort dafür.
@@ -253,11 +254,17 @@ private fun LoadingIndicator(isLoading: Boolean) {
 /**
  * Der aktive Filter als Chips; ein Klick oder Enter auf einen Chip entfernt dieses Kriterium.
  * Der Screenreader liest „Filter Lebensmittel entfernen“ statt nur „Lebensmittel“ und „✕“.
+ * Während einer Suche sind die Chips gesperrt ([enabled] = false), weil gleich neue kommen.
  */
 @Composable
-private fun ActiveFilterChips(chips: List<FilterChip>, source: FilterSource, onRemove: (FilterChip) -> Unit) {
+private fun ActiveFilterChips(
+    chips: List<FilterChip>,
+    source: FilterSource,
+    enabled: Boolean,
+    onRemove: (FilterChip) -> Unit,
+) {
     if (chips.isEmpty()) return
-    val caption = if (source == FilterSource.AI) "Von der KI erkannt:" else "Stichwörter:"
+    val caption = if (source == FilterSource.AI) "Von der KI erkannt:" else "Stichwortsuche:"
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -267,6 +274,7 @@ private fun ActiveFilterChips(chips: List<FilterChip>, source: FilterSource, onR
             InputChip(
                 selected = false,
                 onClick = { onRemove(chip) },
+                enabled = enabled,
                 label = { Text(chip.label) },
                 // clearAndSetSemantics {} ohne Inhalt: Das ✕ ist nur Deko und wird nicht vorgelesen.
                 trailingIcon = { Text("✕", modifier = Modifier.clearAndSetSemantics {}) },

@@ -4,7 +4,6 @@ import de.tmbn1.kitransaktionssuche.domain.Category
 import de.tmbn1.kitransaktionssuche.search.Aggregation
 import de.tmbn1.kitransaktionssuche.search.Direction
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.Month
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -131,16 +130,6 @@ class PromptAndSchemaTest {
         assertEquals(expected, lastWeek(LocalDate(2026, 11, 22)))
         // Über den Jahreswechsel: Freitag, 2.1.2026
         assertEquals(Pair(LocalDate(2025, 12, 22), LocalDate(2025, 12, 28)), lastWeek(LocalDate(2026, 1, 2)))
-    }
-
-    @Test
-    fun `Monat ohne Jahr ist sein letztes Vorkommen bis heute`() {
-        val march = LocalDate(2026, 3, 10)
-
-        assertEquals(Pair(LocalDate(2025, 12, 1), LocalDate(2025, 12, 31)), lastOccurrence(Month.DECEMBER, march))
-        assertEquals(Pair(LocalDate(2026, 2, 1), LocalDate(2026, 2, 28)), lastOccurrence(Month.FEBRUARY, march))
-        assertEquals(Pair(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31)), lastOccurrence(Month.MARCH, march))
-        assertEquals(Pair(LocalDate(2024, 2, 1), LocalDate(2024, 2, 29)), lastOccurrence(Month.FEBRUARY, LocalDate(2024, 3, 1)))
     }
 
     @Test

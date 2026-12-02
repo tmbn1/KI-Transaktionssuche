@@ -1,0 +1,14 @@
+# Zeilenenden einheitlich, egal mit welcher Git-Einstellung jemand auscheckt.
+# Im Repository stehen Textdateien immer mit LF.
+* text=auto
+
+# Shell-Skript für Linux/macOS (und die CI): muss LF haben, sonst bricht "sh" ab.
+gradlew text eol=lf
+
+# Windows-Skripte brauchen CRLF.
+*.bat text eol=crlf
+
+# Binärdateien nie verändern.
+*.jar binary
+*.gif binary
+*.png binary

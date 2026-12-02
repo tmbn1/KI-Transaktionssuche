@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "de.tmbn1"
-version = "1.0-SNAPSHOT"
+version = "1.0"
 
 repositories {
     google()
@@ -38,7 +38,7 @@ kotlin {
 // Source-Set "eval" (src/eval/kotlin): Evaluation der KI-Suche gegen ein echtes Modell.
 // Es sieht den App-Code, landet aber nicht in der App-JAR, weil nur "main" ausgeliefert wird.
 sourceSets {
-    val eval by creating {
+    val eval = create("eval") {
         compileClasspath += main.get().output
         runtimeClasspath += main.get().output
     }

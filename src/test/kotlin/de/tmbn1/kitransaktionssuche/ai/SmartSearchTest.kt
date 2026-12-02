@@ -4,6 +4,7 @@ import de.tmbn1.kitransaktionssuche.domain.Category
 import de.tmbn1.kitransaktionssuche.search.Aggregation
 import de.tmbn1.kitransaktionssuche.search.SearchFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -14,6 +15,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -52,7 +54,7 @@ class SmartSearchTest {
     fun `bei Fehler der KI greift die Stichwortsuche mit Begruendung`() = runTest {
         val fake = FakeQueryParser { throw QueryParseException("Ollama ist nicht erreichbar.") }
 
-        val result = SmartSearch(fake).interpret("Frischmarkt Nord", today)
+        val result = SmartSearch(fake, onAiFailure = {}).interpret("Frischmarkt Nord", today)
 
         assertEquals(FilterSource.KEYWORD, result.source)
         assertEquals(listOf("frischmarkt", "nord"), result.filter.keywords)
@@ -63,11 +65,54 @@ class SmartSearchTest {
     fun `auch unerwartete Exceptions fuehren zur Stichwortsuche`() = runTest {
         val fake = FakeQueryParser { throw IllegalStateException("kaputt") }
 
-        val result = SmartSearch(fake).interpret("Miete", today)
+        val result = SmartSearch(fake, onAiFailure = {}).interpret("Miete", today)
 
         assertEquals(FilterSource.KEYWORD, result.source)
-        assertEquals(listOf("miete"), result.filter.keywords)
+        assertEquals(setOf(Category.MIETE), result.filter.categories)
         assertEquals(1, result.notices.size)
+    }
+
+    @Test
+    fun `Stichwortsuche rechnet Monate mit dem heutigen Datum`() = runTest {
+        val fake = FakeQueryParser { throw QueryParseException("Ollama ist nicht erreichbar.") }
+
+        // 25.11.2026: "Dezember" ist der Dezember 2025.
+        val result = SmartSearch(fake, onAiFailure = {}).interpret("Dezember", today)
+
+        assertEquals(LocalDate(2025, 12, 1), result.filter.dateFrom)
+        assertEquals(LocalDate(2025, 12, 31), result.filter.dateTo)
+    }
+
+    @Test
+    fun `Fehler und Zeitlimit der KI werden an onAiFailure gemeldet`() = runTest {
+        val failures = mutableListOf<Throwable>()
+
+        SmartSearch(
+            FakeQueryParser { throw QueryParseException("Ollama ist nicht erreichbar.") },
+            onAiFailure = { failures += it },
+        ).interpret("Miete", today)
+        val slow = FakeQueryParser {
+            delay(30.seconds)
+            ParsedQuery(foodFilter)
+        }
+        SmartSearch(slow, timeout = 20.seconds, onAiFailure = { failures += it }).interpret("Miete", today)
+
+        assertEquals(2, failures.size)
+        // Nicht dasselbe Objekt prüfen: Coroutines geben aus withTimeout eine Kopie mit
+        // ergänztem Stacktrace weiter ("stack trace recovery"). Typ und Meldung bleiben gleich.
+        assertIs<QueryParseException>(failures[0])
+        assertEquals("Ollama ist nicht erreichbar.", failures[0].message)
+        assertIs<TimeoutCancellationException>(failures[1])
+    }
+
+    @Test
+    fun `ohne Fehler wird nichts gemeldet, auch nicht bei leerem KI-Filter`() = runTest {
+        val failures = mutableListOf<Throwable>()
+
+        SmartSearch(FakeQueryParser { ParsedQuery(foodFilter) }, onAiFailure = { failures += it }).interpret("Lebensmittel", today)
+        SmartSearch(FakeQueryParser { ParsedQuery(SearchFilter()) }, onAiFailure = { failures += it }).interpret("Hallo", today)
+
+        assertEquals(emptyList(), failures)
     }
 
     @Test
@@ -77,7 +122,7 @@ class SmartSearchTest {
             ParsedQuery(foodFilter)
         }
 
-        val result = SmartSearch(fake, timeout = 20.seconds).interpret("Lebensmittel", today)
+        val result = SmartSearch(fake, timeout = 20.seconds, onAiFailure = {}).interpret("Lebensmittel", today)
 
         assertEquals(FilterSource.KEYWORD, result.source)
         assertTrue(result.notices.single().contains("20 Sekunden"))

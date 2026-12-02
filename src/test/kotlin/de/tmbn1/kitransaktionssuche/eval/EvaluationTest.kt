@@ -48,7 +48,7 @@ class EvaluationTest {
         }
         val progress = mutableListOf<String>()
 
-        val results = runEvaluation(listOf(food, nonsense), SmartSearch(fake), timeSource = clock) { index, result ->
+        val results = runEvaluation(listOf(food, nonsense), SmartSearch(fake, onAiFailure = {}), timeSource = clock) { index, result ->
             progress += "$index:${result.question.id}"
         }
 
