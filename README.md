@@ -8,9 +8,7 @@ geprüften Suchfilter, rechnen tut die App selbst. Kotlin, Compose for Desktop, 
 
 > **Demo mit synthetischen Testdaten.** Keine echten Konten, keine echten Händler, keine Bankanbindung.
 
-<!-- Demo-GIF: Datei unter assets/demo.gif ablegen und die nächste Zeile einkommentieren.
-![Demo: drei Fragen, Filter-Chips, Stichwort-Fallback](assets/demo.gif)
--->
+![Demo: Fragen in natürlicher Sprache, Filter-Chip entfernen, Prompt-Injection mit Stichwort-Fallback](assets/demo.gif)
 
 ## Was es kann
 
